@@ -99,4 +99,9 @@ class Lexer:
 
 
 
+if __name__ == "__main__":
+    tokens, errors = Lexer("a+b*(c-1.5)").tokenize()
+    for t in tokens:
+        print(t)
+
 
