@@ -1,4 +1,4 @@
-from lexer.lexer import Lexer, VARIABLE, NUMBER, OPERATOR, LPAREN, RPAREN, FUNCTION, COMMA
+from lexer.lexer import Lexer, VARIABLE, NUMBER, OPERATOR, LPAREN, RPAREN, FUNCTION, COMMA, TWO_ARG_FUNCTIONS
 
 
 S_START    = 'START'
@@ -86,15 +86,23 @@ class Parser:
     def check_paren(self, tok, had_error):
         if tok.type == LPAREN:
             is_func = self.prev is not None and self.prev.type == FUNCTION
-            self.open_stack.append((tok.pos, is_func))
+            self.open_stack.append({'pos': tok.pos,
+                                    'func': self.prev.value if is_func else None,
+                                    'args': 1})
         elif tok.type == RPAREN:
             if self.open_stack:
-                self.open_stack.pop()
+                p = self.open_stack.pop()
+                limit = 2 if p['func'] in TWO_ARG_FUNCTIONS else 1
+                if p['func'] and p['args'] > limit:
+                    self.errors.append((p['pos'], f"Функція '{p['func']}' приймає не більше "
+                                                  f"{limit} аргумент(ів), передано {p['args']}"))
             elif not had_error:
                 self.errors.append((tok.pos, "Зайва ')': немає відповідної '('"))
         elif tok.type == COMMA and not had_error:
-            if not self.open_stack or not self.open_stack[-1][1]:
+            if not self.open_stack or self.open_stack[-1]['func'] is None:
                 self.errors.append((tok.pos, "Кома дозволена лише між аргументами функції"))
+            else:
+                self.open_stack[-1]['args'] += 1
 
     def error_message(self, k, tok):
         s, v = self.state, tok.value
@@ -129,8 +137,8 @@ class Parser:
         elif self.state == S_FUNC:
             self.errors.append((end, f"Після функції '{self.prev.value}' немає аргументу"))
 
-        for pos, _ in self.open_stack:
-            self.errors.append((pos, "Незакрита дужка '('"))
+        for p in self.open_stack:
+            self.errors.append((p['pos'], "Незакрита дужка '('"))
 
 
 def analyze(expr):

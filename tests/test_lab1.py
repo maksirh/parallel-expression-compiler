@@ -119,3 +119,21 @@ def test_function_with_several_arguments(expr):
 @pytest.mark.parametrize("expr", ["a,b", "(a,b)"])
 def test_comma_outside_function(expr):
     assert errors_of(expr) == ["Кома дозволена лише між аргументами функції"]
+
+
+@pytest.mark.parametrize("expr, expected", [
+    ("sin(a,b)", "Функція 'sin' приймає не більше 1 аргумент(ів), передано 2"),
+    ("log(a,b,c)", "Функція 'log' приймає не більше 2 аргумент(ів), передано 3"),
+    ("round(a,b,c)+sin(x)", "Функція 'round' приймає не більше 2 аргумент(ів), передано 3"),
+])
+def test_too_many_function_arguments(expr, expected):
+    assert errors_of(expr) == [expected]
+
+
+@pytest.mark.parametrize("expr", ["log(a,b)", "round(a/b, 2)", "sin(log(a,b))", "log(sin(a), (b+c))"])
+def test_allowed_function_arguments(expr):
+    assert errors_of(expr) == []
+
+
+def test_comma_in_nested_parens_inside_function():
+    assert errors_of("log((a,b))") == ["Кома дозволена лише між аргументами функції"]

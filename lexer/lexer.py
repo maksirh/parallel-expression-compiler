@@ -18,6 +18,8 @@ FUNCTIONS = {
     'abs', 'sign', 'floor', 'ceil', 'round',
 }
 
+TWO_ARG_FUNCTIONS = {'log', 'round'}
+
 @dataclass
 class Token:
     type: str
