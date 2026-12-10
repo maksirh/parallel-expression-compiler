@@ -5,8 +5,11 @@ from parser.parser import analyze
 from tree.builder import build_tree
 from tree.balance import balance
 from tree.evaluate import equivalent
+from tree.node import strip_parens
+from transforms import commutative, distributive
 
-OPTIONS = ('-h', '--help', '--until', '--demo')
+OPTIONS = ('-h', '--help', '--until', '--demo', '--max-forms')
+VALUE_OPTIONS = ('--until', '--max-forms')
 
 DEMO = [
     "a+b+c+d+e+f+g+h",
@@ -17,6 +20,9 @@ DEMO = [
     "a-b-c-d+e*f*g*h",
     "-a-b-c",
     "sin(a+b+c+d)*x*y",
+    "a*b*c+d+e",
+    "a*b+a*c+a*d",
+    "x*(a+b)+y*(a+b)",
     "a++b*(c",
 ]
 
@@ -49,13 +55,8 @@ def op_count(tree):
     return sum(len(level) for level in tree.get_levels())
 
 
-def lab2(tokens):
+def lab2(original):
     header("ЛР2: дерево паралельної форми")
-    try:
-        original = build_tree(tokens)
-    except ValueError as e:
-        print(f"Помилка: {e}")
-        return None
     parallel = balance(original)
 
     show_tree("Звичайне дерево", original)
@@ -69,7 +70,33 @@ def lab2(tokens):
     return parallel
 
 
-def run(expr, until):
+def show_forms(original, forms, max_forms):
+    width = max(len("Форма"), *(len(strip_parens(f.to_expr())) for f in forms))
+    print(f"{'№':>3}  {'Форма':<{width}}  {'Висота':>6}  {'Висота ЛР2':>10}  {'Ширина ЛР2':>10}  {'Операцій':>8}  Екв.")
+    for i, form in enumerate(forms, start=1):
+        parallel = balance(form)
+        eq = 'так' if equivalent(original, form) else 'НІ'
+        print(f"{i:>3}  {strip_parens(form.to_expr()):<{width}}  {form.height:>6}  "
+              f"{parallel.height:>10}  {parallel.width:>10}  {op_count(form):>8}  {eq}")
+    limit = " (досягнуто ліміт)" if len(forms) >= max_forms else ""
+    print(f"Всього форм: {len(forms)}{limit}")
+
+
+def lab3(original, max_forms):
+    header("ЛР3: комутативність")
+    forms = commutative.forms(original, max_forms)
+    show_forms(original, forms, max_forms)
+    return forms
+
+
+def lab4(original, max_forms):
+    header("ЛР4: дистрибутивність (винесення спільного множника)")
+    forms = distributive.forms(original, max_forms)
+    show_forms(original, forms, max_forms)
+    return forms
+
+
+def run(expr, until, max_forms=50):
     print("=" * 60)
     print(f"Вираз: {expr}")
     print("=" * 60)
@@ -77,7 +104,16 @@ def run(expr, until):
     tokens = lab1(expr)
     if tokens is None or until < 2:
         return
-    lab2(tokens)
+    try:
+        original = build_tree(tokens)
+    except ValueError as e:
+        print(f"Помилка: {e}")
+        return
+    lab2(original)
+    if until >= 3:
+        lab3(original, max_forms)
+    if until >= 4:
+        lab4(original, max_forms)
 
 
 def split_argv(argv):
@@ -88,7 +124,7 @@ def split_argv(argv):
         name = a.split('=')[0]
         if name in OPTIONS:
             opts.append(a)
-            if name == '--until' and '=' not in a and i + 1 < len(argv):
+            if name in VALUE_OPTIONS and '=' not in a and i + 1 < len(argv):
                 i += 1
                 opts.append(argv[i])
         elif a != '--':
@@ -102,6 +138,7 @@ def main():
     ap.add_argument("expr", nargs="*", help="арифметичний вираз")
     ap.add_argument("--until", type=int, default=2, help="до якої лабораторної виконувати")
     ap.add_argument("--demo", action="store_true", help="набір прикладів")
+    ap.add_argument("--max-forms", type=int, default=50, help="найбільша кількість форм у ЛР3–4")
     args = ap.parse_args(split_argv(sys.argv[1:]))
 
     if args.demo:
@@ -112,7 +149,7 @@ def main():
         exprs = [input("Введіть вираз: ")]
 
     for expr in exprs:
-        run(expr, args.until)
+        run(expr, args.until, args.max_forms)
 
 
 if __name__ == "__main__":
