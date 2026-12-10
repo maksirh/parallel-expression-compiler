@@ -7,9 +7,13 @@ from tree.balance import balance
 from tree.evaluate import equivalent
 from tree.node import strip_parens
 from transforms import commutative, distributive
+from sim.config import Config, parse_times
+from sim.vliw import simulate
+from sim.metrics import metrics
+from sim.gantt import print_tasks, print_words, print_timeline, print_metrics, print_compare
 
-OPTIONS = ('-h', '--help', '--until', '--demo', '--max-forms')
-VALUE_OPTIONS = ('--until', '--max-forms')
+OPTIONS = ('-h', '--help', '--until', '--demo', '--max-forms', '--procs', '--tmem', '--times', '--compare')
+VALUE_OPTIONS = ('--until', '--max-forms', '--procs', '--tmem', '--times')
 
 DEMO = [
     "a+b+c+d+e+f+g+h",
@@ -23,6 +27,7 @@ DEMO = [
     "a*b*c+d+e",
     "a*b+a*c+a*d",
     "a*b*c+a*b*d",
+    "a*b+c*d+e/f+g/h",
     "x*(a+b)+y*(a+b)",
     "a++b*(c",
 ]
@@ -97,7 +102,20 @@ def lab4(original, max_forms):
     return forms
 
 
-def run(expr, until, max_forms=50):
+def lab5(parallel, config, compare=False):
+    header(f"ЛР5: модель VLIW-системи (процесорів: {config.processors}, банків пам'яті: {config.memory_banks}, t_mem = {config.t_mem})")
+    schedule = simulate(parallel, config)
+    print_tasks(schedule)
+    print_words(schedule)
+    if schedule.words:
+        print_timeline(schedule)
+    print_metrics(metrics(schedule))
+    if compare:
+        print_compare(parallel, config)
+    return schedule
+
+
+def run(expr, until, max_forms=50, config=None, compare=False):
     print("=" * 60)
     print(f"Вираз: {expr}")
     print("=" * 60)
@@ -110,11 +128,13 @@ def run(expr, until, max_forms=50):
     except ValueError as e:
         print(f"Помилка: {e}")
         return
-    lab2(original)
+    parallel = lab2(original)
     if until >= 3:
         lab3(original, max_forms)
     if until >= 4:
         lab4(original, max_forms)
+    if until >= 5:
+        lab5(parallel, config or Config(), compare)
 
 
 def split_argv(argv):
@@ -137,9 +157,13 @@ def split_argv(argv):
 def main():
     ap = argparse.ArgumentParser(description="Розпаралелювання арифметичних виразів (ПЗКС)")
     ap.add_argument("expr", nargs="*", help="арифметичний вираз")
-    ap.add_argument("--until", type=int, default=4, help="до якої лабораторної виконувати")
+    ap.add_argument("--until", type=int, default=5, help="до якої лабораторної виконувати")
     ap.add_argument("--demo", action="store_true", help="набір прикладів")
     ap.add_argument("--max-forms", type=int, default=50, help="найбільша кількість форм у ЛР3–4")
+    ap.add_argument("--procs", type=int, default=2, help="кількість процесорів VLIW (ЛР5)")
+    ap.add_argument("--tmem", type=int, default=1, help="час звернення до пам'яті, тактів (ЛР5)")
+    ap.add_argument("--times", default="", help="час операцій, напр. \"+=1,-=1,*=2,/=4,func=4\" (ЛР5)")
+    ap.add_argument("--compare", action="store_true", help="порівняти t_mem = 0, 1, 2 (ЛР5)")
     args = ap.parse_args(split_argv(sys.argv[1:]))
 
     if args.demo:
@@ -150,7 +174,8 @@ def main():
         exprs = [input("Введіть вираз: ")]
 
     for expr in exprs:
-        run(expr, args.until, args.max_forms)
+        config = Config(processors=args.procs, t_mem=args.tmem, times=parse_times(args.times))
+        run(expr, args.until, args.max_forms, config, args.compare)
 
 
 if __name__ == "__main__":
