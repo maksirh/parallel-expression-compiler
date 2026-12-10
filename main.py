@@ -22,6 +22,7 @@ DEMO = [
     "sin(a+b+c+d)*x*y",
     "a*b*c+d+e",
     "a*b+a*c+a*d",
+    "a*b*c+a*b*d",
     "x*(a+b)+y*(a+b)",
     "a++b*(c",
 ]
@@ -72,11 +73,11 @@ def lab2(original):
 
 def show_forms(original, forms, max_forms):
     width = max(len("Форма"), *(len(strip_parens(f.to_expr())) for f in forms))
-    print(f"{'№':>3}  {'Форма':<{width}}  {'Висота':>6}  {'Висота ЛР2':>10}  {'Ширина ЛР2':>10}  {'Операцій':>8}  Екв.")
+    print(f"{'№':>3}  {'Форма':<{width}}  {'Висота (зліва направо)':>22}  {'Висота ЛР2':>10}  {'Ширина ЛР2':>10}  {'Операцій':>8}  Екв.")
     for i, form in enumerate(forms, start=1):
         parallel = balance(form)
         eq = 'так' if equivalent(original, form) else 'НІ'
-        print(f"{i:>3}  {strip_parens(form.to_expr()):<{width}}  {form.height:>6}  "
+        print(f"{i:>3}  {strip_parens(form.to_expr()):<{width}}  {form.height:>22}  "
               f"{parallel.height:>10}  {parallel.width:>10}  {op_count(form):>8}  {eq}")
     limit = " (досягнуто ліміт)" if len(forms) >= max_forms else ""
     print(f"Всього форм: {len(forms)}{limit}")
@@ -136,7 +137,7 @@ def split_argv(argv):
 def main():
     ap = argparse.ArgumentParser(description="Розпаралелювання арифметичних виразів (ПЗКС)")
     ap.add_argument("expr", nargs="*", help="арифметичний вираз")
-    ap.add_argument("--until", type=int, default=2, help="до якої лабораторної виконувати")
+    ap.add_argument("--until", type=int, default=4, help="до якої лабораторної виконувати")
     ap.add_argument("--demo", action="store_true", help="набір прикладів")
     ap.add_argument("--max-forms", type=int, default=50, help="найбільша кількість форм у ЛР3–4")
     args = ap.parse_args(split_argv(sys.argv[1:]))

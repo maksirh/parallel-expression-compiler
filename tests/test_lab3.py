@@ -51,6 +51,16 @@ def test_function_arguments_not_swapped():
     assert all(f.startswith("log(a,") for f in exprs("log(a, b+c)"))
 
 
+def test_outer_group_permuted_first():
+    heights = {f.height for f in forms(tree("a+b+c+d+e+f*g*h*i"), max_forms=8)}
+    assert len(heights) > 1
+
+
+def test_large_expression_is_fast():
+    t = tree("(a+b+c+d+e+f+g+h+q+r)*(i+j+k+l+m+n+o+p+w+z)")
+    assert len(forms(t, max_forms=50)) == 50
+
+
 def test_limit():
     assert len(exprs("a+b+c+d+e+f+g+h", max_forms=30)) == 30
 

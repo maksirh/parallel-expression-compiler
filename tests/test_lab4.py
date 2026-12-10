@@ -30,6 +30,8 @@ def op_count(t):
     ("-a*b+a*c", "a * ((-b) + c)"),
     ("a*a*b+a*c", "a * ((a * b) + c)"),
     ("a*b*c+a*b*d", "a * ((b * c) + (b * d))"),
+    ("a*b*c+a*b*d", "(a * b) * (c + d)"),
+    ("a*b*c+a*b*d+a*e", "a * ((b * (c + d)) + e)"),
     ("a*b+a*c-d", "(a * (b + c)) - d"),
 ])
 def test_factor_is_extracted(expr, expected):

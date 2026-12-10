@@ -1,3 +1,5 @@
+from collections import deque
+
 from tree.nary import Sum, Prod, to_nary, to_node, key, normalize, everywhere
 
 
@@ -62,11 +64,16 @@ def factor_out(x):
 def forms(tree, max_forms=50):
     start = normalize(tree)
     seen, result = {start.to_expr()}, [start]
-    for v in everywhere(to_nary(tree), factor_out):
-        if len(result) >= max_forms:
-            break
-        node = normalize(to_node(v))
-        if node.to_expr() not in seen:
-            seen.add(node.to_expr())
-            result.append(node)
+    queue = deque([start])
+    while queue and len(result) < max_forms:
+        cur = queue.popleft()
+        for v in everywhere(to_nary(cur), factor_out):
+            node = normalize(to_node(v))
+            k = node.to_expr()
+            if k not in seen:
+                seen.add(k)
+                result.append(node)
+                queue.append(node)
+                if len(result) >= max_forms:
+                    break
     return result
