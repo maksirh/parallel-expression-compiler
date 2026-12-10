@@ -1,4 +1,4 @@
-from lexer.lexer import Lexer, VARIABLE, NUMBER, OPERATOR, LPAREN, RPAREN, FUNCTION
+from lexer.lexer import Lexer, VARIABLE, NUMBER, OPERATOR, LPAREN, RPAREN, FUNCTION, COMMA
 
 
 S_START    = 'START'
@@ -19,6 +19,8 @@ def kind(tok):
         return 'rparen'
     if tok.type == FUNCTION:
         return 'func'
+    if tok.type == COMMA:
+        return 'comma'
 
 
 TRANSITIONS = {
@@ -30,6 +32,7 @@ TRANSITIONS = {
     (S_OPERAND, 'addsub'): S_OPERATOR,
     (S_OPERAND, 'muldiv'): S_OPERATOR,
     (S_OPERAND, 'rparen'): S_OPERAND,
+    (S_OPERAND, 'comma'):  S_OPEN,
 
     (S_OPERATOR, 'operand'): S_OPERAND,
     (S_OPERATOR, 'lparen'):  S_OPEN,
@@ -51,6 +54,7 @@ RECOVER = {
     'lparen':  S_OPEN,
     'rparen':  None,
     'func':    S_FUNC,
+    'comma':   S_OPEN,
 }
 
 
@@ -69,7 +73,9 @@ class Parser:
             had_error = new_state is None
             if had_error:
                 self.errors.append((tok.pos, self.error_message(k, tok)))
-                new_state = RECOVER[k] or self.state
+                new_state = RECOVER[k]
+                if k == 'rparen':
+                    new_state = S_OPERAND if self.open_stack else self.state
             self.check_paren(tok, had_error)
             self.state = new_state
             self.prev = tok
@@ -79,12 +85,16 @@ class Parser:
 
     def check_paren(self, tok, had_error):
         if tok.type == LPAREN:
-            self.open_stack.append(tok.pos)
+            is_func = self.prev is not None and self.prev.type == FUNCTION
+            self.open_stack.append((tok.pos, is_func))
         elif tok.type == RPAREN:
             if self.open_stack:
                 self.open_stack.pop()
             elif not had_error:
                 self.errors.append((tok.pos, "Зайва ')': немає відповідної '('"))
+        elif tok.type == COMMA and not had_error:
+            if not self.open_stack or not self.open_stack[-1][1]:
+                self.errors.append((tok.pos, "Кома дозволена лише між аргументами функції"))
 
     def error_message(self, k, tok):
         s, v = self.state, tok.value
@@ -97,6 +107,8 @@ class Parser:
                 return f"Дві операції поспіль: '{self.prev.value}{v}'"
             return f"Після операції '{self.prev.value}' не може йти '{v}'"
         if s == S_OPEN:
+            if self.prev.type == COMMA:
+                return f"Після ',' не може йти '{v}'"
             if k == 'rparen':
                 return "Порожні дужки '()'"
             return f"Після '(' не може йти '{v}'"
@@ -113,11 +125,11 @@ class Parser:
         if self.state == S_OPERATOR:
             self.errors.append((end, f"Вираз не може закінчуватися операцією '{self.prev.value}'"))
         elif self.state == S_OPEN:
-            self.errors.append((end, "Вираз не може закінчуватися '('"))
+            self.errors.append((end, f"Вираз не може закінчуватися '{self.prev.value}'"))
         elif self.state == S_FUNC:
             self.errors.append((end, f"Після функції '{self.prev.value}' немає аргументу"))
 
-        for pos in self.open_stack:
+        for pos, _ in self.open_stack:
             self.errors.append((pos, "Незакрита дужка '('"))
 
 
