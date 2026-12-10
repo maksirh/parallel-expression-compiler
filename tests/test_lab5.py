@@ -128,3 +128,10 @@ def test_timeline_matches_example():
 @pytest.mark.parametrize("n, text", [(1, "1 такт"), (3, "3 такти"), (9, "9 тактів"), (12, "12 тактів"), (21, "21 такт")])
 def test_tacts_plural(n, text):
     assert tacts(n) == text
+
+
+def test_cli_rejects_bad_values():
+    import subprocess, sys
+    for args in (["--procs", "0"], ["--top", "0"], ["--tmem", "-1"], ["--times", "*=x"]):
+        r = subprocess.run([sys.executable, "main.py", "a+b", *args], capture_output=True, text=True)
+        assert r.returncode == 2 and "Traceback" not in r.stderr

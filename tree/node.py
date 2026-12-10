@@ -80,6 +80,15 @@ class Node:
             print(f"Ярус {i} ({len(level)} оп.): {ops}")
 
 
+def canonical(node):
+    if node.is_leaf:
+        return node.value
+    parts = [canonical(c) for c in (node.left, node.right) if c]
+    if node.kind == OP and node.value in '+*':
+        parts.sort()
+    return f"{node.label()}({','.join(parts)})"
+
+
 def var(name):        return Node(name, kind=VAR)
 def num(value):       return Node(value, kind=NUM)
 def op(o, l, r):      return Node(o, l, r, kind=OP)

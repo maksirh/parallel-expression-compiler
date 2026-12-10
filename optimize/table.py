@@ -51,12 +51,13 @@ def print_search(result, full_forms, full_best):
         note = "" if s.improved or s.number == 0 else "  — покращення немає"
         print(f"{s.number:>4}  {s.evaluated:>7}  {s.best.tp:>12}  {expr(s.best.tree, 60)}{note}")
     same = "той самий" if result.best.tp == full_best.tp else ("кращий" if result.best.tp < full_best.tp else "гірший")
-    print(f"Оцінено форм: {result.evaluated} (повний перебір: {full_forms}), результат {same}: Tp = {result.best.tp}")
+    print(f"Оцінено форм: {result.evaluated} (повний перебір у межах --max-forms: {full_forms}), "
+          f"результат {same}: Tp = {result.best.tp}")
 
 
-def solve(original, config, max_forms=50, beam=5, depth=8):
+def solve(original, config, max_forms=50, beam=5, depth=8, patience=2):
     rows, forms, evaluated = evaluate_all(original, config, max_forms)
-    result = search(original, config, beam, depth)
+    result = search(original, config, beam, depth, patience)
     best = min([rows[0], result.best], key=sort_key)
     return rows, forms, evaluated, result, best
 
@@ -64,10 +65,10 @@ def solve(original, config, max_forms=50, beam=5, depth=8):
 STUDY = [(2, 0), (2, 1), (2, 2), (1, 1), (4, 1), (4, 0)]
 
 
-def print_study(original, config, max_forms=50, beam=5, depth=8):
+def print_study(original, config, max_forms=50, beam=5, depth=8, patience=2):
     print(f"\nЗалежність оптимальної форми від параметрів системи:")
     print(f"{'Параметри':<16}  {'Tp':>4}  {'K*':>5}  {'Оп.':>3}  Оптимальна форма")
     for p, t_mem in STUDY:
         cfg = Config(p, config.memory_banks, t_mem, dict(config.times))
-        best = solve(original, cfg, max_forms, beam, depth)[-1]
+        best = solve(original, cfg, max_forms, beam, depth, patience)[-1]
         print(f"{f'p={p}, t_mem={t_mem}':<16}  {best.tp:>4}  {fmt(best.k_star):>5}  {best.ops:>3}  {expr(best.tree, 70)}")

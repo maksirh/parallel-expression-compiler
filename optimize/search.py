@@ -31,7 +31,7 @@ def neighbors(form):
         yield to_node(v)
 
 
-def search(original, config, beam=5, depth=8, patience=1):
+def search(original, config, beam=5, depth=8, patience=2):
     t1 = original_t1(original, config)
     start = normalize(original)
     seen = {start.to_expr()}

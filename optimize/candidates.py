@@ -1,8 +1,10 @@
+from tree.node import canonical
 from tree.nary import normalize
 from transforms import commutative, distributive
 from optimize.score import evaluate, original_t1, sort_key, TREE_KINDS, STRATEGIES
 
 ORIGINAL, LAB3, LAB4 = 'початковий', 'ЛР3', 'ЛР4'
+BOTH = 'обидві'
 
 
 def collect_forms(original, max_forms=50):
@@ -15,16 +17,20 @@ def collect_forms(original, max_forms=50):
 def evaluate_all(original, config, max_forms=50):
     t1 = original_t1(original, config)
     forms = collect_forms(original, max_forms)
-    rows, seen, evaluated = [], set(), 0
+    rows, seen, evaluated = [], {}, 0
     for source, form in forms:
         for kind in TREE_KINDS:
             for strategy in STRATEGIES:
                 row = evaluate(form, source, kind, strategy, config, t1)
                 evaluated += 1
-                k = (row.tree.to_expr(), strategy)
-                if k not in seen:
-                    seen.add(k)
-                    rows.append(row)
+                k = (canonical(row.tree), row.tp, row.words)
+                if k in seen:
+                    first = seen[k]
+                    if first.strategy != row.strategy:
+                        first.strategy = BOTH
+                    continue
+                seen[k] = row
+                rows.append(row)
     rows.sort(key=sort_key)
     return rows, len(forms), evaluated
 

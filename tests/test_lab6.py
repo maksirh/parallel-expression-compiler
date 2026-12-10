@@ -8,7 +8,8 @@ from tree.nary import to_nary, to_node
 from sim.config import Config
 from sim.vliw import simulate
 from transforms.commutative import swap_step
-from optimize.candidates import evaluate_all, optimal, collect_forms
+from optimize.candidates import evaluate_all, optimal, collect_forms, BOTH
+from tree.node import canonical
 from optimize.score import original_t1, sort_key
 from optimize.search import search
 from optimize.table import solve
@@ -45,7 +46,7 @@ def test_all_candidates_equivalent(expr):
 @pytest.mark.parametrize("expr", EXPRS)
 def test_no_duplicates_and_sorted(expr):
     rows = evaluate_all(tree(expr), Config())[0]
-    keys = [(r.tree.to_expr(), r.strategy) for r in rows]
+    keys = [(canonical(r.tree), r.tp, r.words) for r in rows]
     assert len(keys) == len(set(keys))
     assert rows[0].tp == min(r.tp for r in rows)
     assert [sort_key(r) for r in rows] == sorted(sort_key(r) for r in rows)
@@ -95,7 +96,7 @@ def test_search_matches_full_enumeration(expr):
 
 def test_search_evaluates_fewer_forms():
     t = tree("a*b+a*c+a*d+a*e")
-    forms = evaluate_all(t, Config())[1]
+    forms = evaluate_all(t, Config(), max_forms=10_000)[1]
     assert search(t, Config()).evaluated < forms
 
 
@@ -114,3 +115,22 @@ def test_no_operations():
 def test_swap_step():
     x = to_nary(tree("a/b*c"))
     assert {to_node(v).to_expr() for v in swap_step(x)} == {"((c / b) * a)", "((a * c) / b)"}
+
+
+def test_patience_finds_two_step_improvement():
+    t = tree("((((b/c)/(e-c))*((c*f)-(e+a)))-(a-(d*(c+d))))")
+    assert search(t, Config(), patience=1).best.tp == 47
+    assert search(t, Config()).best.tp == 46
+
+
+def test_duplicates_merged():
+    rows = evaluate_all(tree("a*b+a*c+a*d+a*e"), Config())[0]
+    keys = [(canonical(r.tree), r.tp, r.words) for r in rows]
+    assert len(keys) == len(set(keys))
+    assert any(r.strategy == BOTH for r in rows)
+
+
+def test_optimum_depends_on_architecture():
+    t = tree("a*b+a*c+d*e+f*g")
+    assert solve(t, Config(processors=2, t_mem=1))[-1].ops == 6
+    assert solve(t, Config(processors=4, t_mem=0))[-1].ops == 7

@@ -15,8 +15,8 @@ from optimize.candidates import optimal
 from optimize.table import print_rows, print_summary, print_search, print_study, baseline, solve
 
 OPTIONS = ('-h', '--help', '--until', '--demo', '--max-forms', '--procs', '--tmem', '--times', '--compare',
-           '--top', '--beam', '--depth', '--study')
-VALUE_OPTIONS = ('--until', '--max-forms', '--procs', '--tmem', '--times', '--top', '--beam', '--depth')
+           '--top', '--beam', '--depth', '--patience', '--study')
+VALUE_OPTIONS = ('--until', '--max-forms', '--procs', '--tmem', '--times', '--top', '--beam', '--depth', '--patience')
 
 DEMO = [
     "a+b+c+d+e+f+g+h",
@@ -32,6 +32,7 @@ DEMO = [
     "a*b*c+a*b*d",
     "a*b+c*d+e/f+g/h",
     "a*b+a*c+a*d+a*e",
+    "a*b+a*c+d*e+f*g",
     "x*(a+b)+y*(a+b)",
     "a++b*(c",
 ]
@@ -107,6 +108,9 @@ def lab4(original, max_forms):
 
 
 def show_schedule(schedule):
+    if not schedule.tasks:
+        print("Операцій немає: вираз складається з одного операнда")
+        return
     print_tasks(schedule)
     print_words(schedule)
     if schedule.words:
@@ -125,7 +129,10 @@ def lab5(parallel, config, compare=False):
 
 def lab6(original, config, opts):
     header(f"ЛР6: вибір оптимальної форми (VLIW, p = {config.processors}, t_mem = {config.t_mem})")
-    rows, forms, evaluated, result, best = solve(original, config, opts.max_forms, opts.beam, opts.depth)
+    if original.is_leaf:
+        print("Операцій немає: оптимізувати нічого")
+        return None
+    rows, forms, evaluated, result, best = solve(original, config, opts.max_forms, opts.beam, opts.depth, opts.patience)
     print(f"Форм: {forms}, оцінено кандидатів: {evaluated} (унікальних: {len(rows)})")
     print_rows(rows, opts.top)
     print_summary(best, baseline(original, config), len(optimal(rows)))
@@ -133,7 +140,7 @@ def lab6(original, config, opts):
     print("\nВиконання оптимальної форми на VLIW (ЛР5):")
     show_schedule(simulate(best.tree, config, best.strategy))
     if opts.study:
-        print_study(original, config, opts.max_forms, opts.beam, opts.depth)
+        print_study(original, config, opts.max_forms, opts.beam, opts.depth, opts.patience)
     return best
 
 
@@ -161,6 +168,25 @@ def run(expr, until, max_forms=50, config=None, compare=False, opts=None):
         lab6(original, config or Config(), opts)
 
 
+def positive(minimum):
+    def check(text):
+        try:
+            value = int(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"очікувалось ціле число, отримано {text!r}")
+        if value < minimum:
+            raise argparse.ArgumentTypeError(f"значення має бути не менше {minimum}, отримано {value}")
+        return value
+    return check
+
+
+def times_arg(text):
+    try:
+        return parse_times(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"неправильний формат {text!r}, приклад: \"+=1,-=1,*=2,/=4,func=4\"")
+
+
 def split_argv(argv):
     opts, expr = [], []
     i = 0
@@ -181,16 +207,18 @@ def split_argv(argv):
 def main():
     ap = argparse.ArgumentParser(description="Розпаралелювання арифметичних виразів (ПЗКС)")
     ap.add_argument("expr", nargs="*", help="арифметичний вираз")
-    ap.add_argument("--until", type=int, default=6, help="до якої лабораторної виконувати")
+    ap.add_argument("--until", type=positive(1), default=6, help="до якої лабораторної виконувати")
     ap.add_argument("--demo", action="store_true", help="набір прикладів")
-    ap.add_argument("--max-forms", type=int, default=50, help="найбільша кількість форм у ЛР3–4")
-    ap.add_argument("--procs", type=int, default=2, help="кількість процесорів VLIW (ЛР5)")
-    ap.add_argument("--tmem", type=int, default=1, help="час звернення до пам'яті, тактів (ЛР5)")
-    ap.add_argument("--times", default="", help="час операцій, напр. \"+=1,-=1,*=2,/=4,func=4\" (ЛР5)")
+    ap.add_argument("--max-forms", type=positive(1), default=50, help="найбільша кількість форм у ЛР3–4")
+    ap.add_argument("--procs", type=positive(1), default=2, help="кількість процесорів VLIW (ЛР5)")
+    ap.add_argument("--tmem", type=positive(0), default=1, help="час звернення до пам'яті, тактів (ЛР5)")
+    ap.add_argument("--times", type=times_arg, default=times_arg(""), help="час операцій, напр. \"+=1,-=1,*=2,/=4,func=4\" (ЛР5)")
     ap.add_argument("--compare", action="store_true", help="порівняти t_mem = 0, 1, 2 (ЛР5)")
-    ap.add_argument("--top", type=int, default=10, help="скільки найкращих кандидатів показати (ЛР6)")
-    ap.add_argument("--beam", type=int, default=5, help="ширина променя направленого пошуку (ЛР6)")
-    ap.add_argument("--depth", type=int, default=8, help="глибина направленого пошуку (ЛР6)")
+    ap.add_argument("--top", type=positive(1), default=10, help="скільки найкращих кандидатів показати (ЛР6)")
+    ap.add_argument("--beam", type=positive(1), default=5, help="ширина променя направленого пошуку (ЛР6)")
+    ap.add_argument("--depth", type=positive(1), default=8, help="глибина направленого пошуку (ЛР6)")
+    ap.add_argument("--patience", type=positive(1), default=2,
+                    help="скільки кроків без покращення дозволено в направленому пошуку (ЛР6)")
     ap.add_argument("--study", action="store_true", help="залежність оптимальної форми від p і t_mem (ЛР6)")
     args = ap.parse_args(split_argv(sys.argv[1:]))
 
@@ -202,7 +230,7 @@ def main():
         exprs = [input("Введіть вираз: ")]
 
     for expr in exprs:
-        config = Config(processors=args.procs, t_mem=args.tmem, times=parse_times(args.times))
+        config = Config(processors=args.procs, t_mem=args.tmem, times=args.times)
         run(expr, args.until, args.max_forms, config, args.compare, args)
 
 
