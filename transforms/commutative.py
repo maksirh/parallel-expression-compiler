@@ -1,7 +1,7 @@
-from itertools import islice, permutations, product
+from itertools import combinations, islice, permutations, product
 
 from tree.node import Node
-from tree.nary import Prod, Func, to_nary, to_node, key
+from tree.nary import Sum, Prod, Func, to_nary, to_node, key
 
 
 def variants(x, limit):
@@ -29,3 +29,13 @@ def forms(tree, max_forms=50):
             if len(result) >= max_forms:
                 break
     return result
+
+
+def swap_step(x):
+    if isinstance(x, (Sum, Prod)):
+        for i, j in combinations(range(len(x.items)), 2):
+            items = list(x.items)
+            items[i], items[j] = items[j], items[i]
+            if isinstance(x, Prod) and not items[0][0]:
+                continue
+            yield type(x)(items)
